@@ -264,9 +264,15 @@ export function mountAdmin({api, role, uid}) {
         const previous=el('button','Anterior','admin-action');
         const next=el('button','Próxima','admin-action');
         previous.type=next.type='button';
-        const data=el('div');
+        const navigation=el('div','','raytech-monitor-toolbar');
+        const monthField=el('label','','raytech-monitor-month');
+        monthField.append(el('span','Mês de referência'),month);
+        const paging=el('div','','raytech-monitor-paging');
+        paging.append(previous,next);
+        navigation.append(monthField,paging);
+        const data=el('div','','raytech-monitor-data');
         data.setAttribute('aria-live','polite');
-        consumption.append(month,previous,next,data);
+        consumption.append(navigation,data);
         let offset=0,query=0;
         const loadPage=async()=>{
           const id=++query;
@@ -294,9 +300,25 @@ export function mountAdmin({api, role, uid}) {
                 : value?.state==='absent'?'Sem registros':'Consumo indisponível'}`);
             });
             const total=page.observed?.total;
-            data.replaceChildren(el('p','Cobertura incompleta. Os números mostram somente o consumo registrado.'),
-              el('p',total?`Resumo parcial do aplicativo · ${total.requests} requisições · ${total.reads} leituras · ${total.completed} faturas · ${total.tokensReported??'—'} tokens informados${formatCounts(total)}`
-                :'Resumo do aplicativo indisponível para este mês.'),el('p','Custo Gemini indisponível para estes registros.'),...rows);
+            const notice=el('p','Cobertura incompleta: o resumo do aplicativo inclui apenas registros contabilizados desde a implantação do agregado, e não soma todo o histórico anterior dos clientes.','raytech-monitor-notice');
+            const summary=el('section','','raytech-monitor-summary');
+            summary.append(el('h3','Resumo parcial do aplicativo'));
+            if(total){
+              const values=[
+                ['Requisições',total.requests],['Leituras',total.reads],
+                ['Faturas concluídas',total.completed],['Tokens informados',total.tokensReported??'—']
+              ];
+              const cards=el('div','','raytech-monitor-cards');
+              for(const [label,value] of values){
+                const card=el('div','','raytech-monitor-card');
+                card.append(el('span',label),el('strong',String(value)));
+                cards.append(card);
+              }
+              summary.append(cards,el('p',formatCounts(total).replace(/^ · /,''),'raytech-monitor-formats'));
+            }else summary.append(el('p','Resumo do aplicativo indisponível para este mês.'));
+            const details=el('section','','raytech-monitor-clients');
+            details.append(el('h3','Histórico por cliente'),...rows);
+            data.replaceChildren(notice,summary,el('p','Custo Gemini indisponível para estes registros.','raytech-monitor-cost'),details);
           }catch{
             if(epoch===serial&&query===id&&monitor.open){
               for(const account of clients)pageRows.set(account.uid,{state:'unavailable'});
